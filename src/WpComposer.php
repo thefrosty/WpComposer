@@ -6,10 +6,10 @@ namespace TheFrosty\WpComposer;
 
 use Composer\Console\Application;
 use Composer\Factory;
-use Exception;
 use ReflectionMethod;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+use Throwable;
 use const ABSPATH;
 
 /**
@@ -32,7 +32,7 @@ class WpComposer
             $application = $this->application;
             $application->setAutoExit(false);
             return $application->run($input, $output);
-        } catch (Exception $e) {
+        } catch (Throwable) {
             return null;
         }
     }
