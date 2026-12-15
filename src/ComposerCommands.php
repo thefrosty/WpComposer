@@ -26,18 +26,20 @@ trait ComposerCommands
 
     public function install(string $flags): OutputInterface
     {
+        $output = new BufferedOutput();
         $this->getComposer()->run(
             new ArrayInput(array_merge(['command' => __FUNCTION__], $this->getFlags($flags))),
-            $output = new BufferedOutput()
+            $output
         );
         return $output;
     }
 
     public function update(string $flags): OutputInterface
     {
+        $output = new BufferedOutput();
         $this->getComposer()->run(
             new ArrayInput(array_merge(['command' => __FUNCTION__], $this->getFlags($flags))),
-            $output = new BufferedOutput()
+            $output
         );
         return $output;
     }
@@ -47,9 +49,10 @@ trait ComposerCommands
         if (empty($args)) {
             (new ConsoleOutput())->writeln('Error: Missing required argument');
         }
+        $output = new BufferedOutput();
         $this->getComposer()->run(
             new ArrayInput(array_merge(['command' => __FUNCTION__], $this->getFlags($flags))),
-            $output = new BufferedOutput()
+            $output
         );
         return $output;
     }
@@ -59,9 +62,10 @@ trait ComposerCommands
         if (empty($args)) {
             (new ConsoleOutput())->writeln('Error: Missing required argument');
         }
+        $output = new BufferedOutput();
         $this->getComposer()->run(
             new ArrayInput(array_merge(['command' => __FUNCTION__], $this->getFlags($flags))),
-            $output = new BufferedOutput()
+            $output
         );
         return $output;
     }
@@ -71,6 +75,7 @@ trait ComposerCommands
         if (empty($args)) {
             (new ConsoleOutput())->writeln('Error: Missing required argument');
         }
+        $output = new BufferedOutput();
         $this->getComposer()->run(
             new ArrayInput(
                 array_merge(
@@ -78,16 +83,17 @@ trait ComposerCommands
                     $this->getFlags($flags, [Commands::ARG_ONLY_NAME, Commands::ARG_ONLY_VENDOR])
                 ),
             ),
-            $output = new BufferedOutput()
+            $output
         );
         return $output;
     }
 
     public function diagnose(): OutputInterface
     {
+        $output = new BufferedOutput();
         $this->getComposer()->run(
             new ArrayInput(['command' => __FUNCTION__, Commands::ARG_NO_ANSI => true]),
-            $output = new BufferedOutput()
+            $output
         );
         return $output;
     }
