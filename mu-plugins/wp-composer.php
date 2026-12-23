@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Plugin Name: WP Composer
  * Plugin URI: https://github.com/thefrosty/WpComposer
  * Description: Adding Composer dependency management to WordPress.
- * Version: 0.1.0
+ * Version: 0.1.1
  * Author: Austin Passy
  * Author URI: https://austin.passy.co
  */

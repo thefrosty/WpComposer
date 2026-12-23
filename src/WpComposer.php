@@ -19,7 +19,7 @@ use const ABSPATH;
 class WpComposer
 {
 
-    public const string VERSION = '0.1.0';
+    public const string VERSION = '0.1.1';
 
     public function __construct(protected Application $application)
     {
