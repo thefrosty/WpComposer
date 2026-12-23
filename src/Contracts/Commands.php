@@ -14,8 +14,12 @@ interface Commands
 {
 
     public const string ARG_NO_ANSI = '--no-ansi';
+    public const string ARG_NO_DEV = '--no-dev';
+    public const string ARG_NO_INTERACTION = '--no-interaction';
     public const string ARG_ONLY_NAME = '--only-name';
     public const string ARG_ONLY_VENDOR = '--only-vendor';
+    public const string ARG_OPTIMIZE_AUTOLOADER = '--optimize-autoloader';
+    public const string ARG_UPDATE_NO_DEV = '--update-no-dev';
     public const string ARG_VERSION = '--version';
 
     public function install(string $flags): OutputInterface;
