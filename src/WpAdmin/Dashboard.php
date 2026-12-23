@@ -14,7 +14,6 @@ use function is_super_admin;
 use function sanitize_key;
 use function sprintf;
 use function wp_add_dashboard_widget;
-use function wp_get_current_user; // phpcs:ignore
 use function wp_nonce_field; // phpcs:ignore
 use function wp_slash; // phpcs:ignore
 
@@ -54,9 +53,9 @@ class Dashboard implements WpHooksInterface
         $cb = static fn(mixed $fn): mixed => $fn;
         echo <<<HTML
 <div id="wp-composer-ui__wrapper">
-<form id="wp-composer-ui__form" aria-hidden="true" autocomplete="off" method="post">
+<form id="wp-composer-ui__form" autocomplete="off" method="post">
 <p>
-<span>Command<br></span>
+<label for="wp-composer-ui__command">Command</label><br>
 <select id="wp-composer-ui__command" name="command" required>
     <option value="" disabled selected>Select Command:</option>
     <option value="install">install</option>
@@ -68,18 +67,18 @@ class Dashboard implements WpHooksInterface
     <option value="version">version</option>
 </select>
 <input id="wp-composer-ui__args" name="args" type="text" value="" 
-    class="hidden" placeholder="vendor/package:2.*" disabled required>
+    class="hidden" aria-label="Packages or search terms" placeholder="vendor/package:2.*" disabled required>
 </p>
 
 <fieldset id="wp-composer-ui__flags">
-<span>Options<br><br></span>
+<legend>Options</legend>
 {$this->renderCheckboxes()}
 </fieldset>
 <br>
 
 {$cb(get_submit_button('Submit', name: 'wp-composer-ui__submit'))}
 
-<p><span id="wp-composer-ui__response" style="white-space: pre-wrap"></span></p>
+<p><span id="wp-composer-ui__response" role="status" aria-live="polite" style="white-space: pre-wrap"></span></p>
 {$cb(wp_nonce_field(Process::ACTION, Process::NONCE, display: false))}
 <script>
 document.addEventListener('DOMContentLoaded', function () {
@@ -125,7 +124,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const submit = document.getElementById('wp-composer-ui__submit')
         if (
           command.value === '' || 
-          (args.hasAttribute('required') && args.getAttribute('required') === 'required') && !args
+          (args.hasAttribute('required') && args.getAttribute('required') === 'required') && !args.value.trim()
           ) {
             return
         }
@@ -140,7 +139,6 @@ document.addEventListener('DOMContentLoaded', function () {
         data.append('command', command.value)
         data.append('flags', Array.from(document.querySelectorAll('input[name="flags"]:checked')).map(cb => cb.value))
         data.append('nonce', document.getElementById('{$cb(wp_slash(Process::NONCE))}').value)
-        data.append('user_id', '{$cb(wp_get_current_user()->ID)}')
         
         try {
             const response = await fetch(ajaxurl, { method: 'POST', body: data })
@@ -148,11 +146,11 @@ document.addEventListener('DOMContentLoaded', function () {
             if (result.success) {
                 responseEl.innerHTML = result.data
             } else {
-                responseEl.innerHTML = '❌ Failed: ' + result.data
+                responseEl.textContent = '❌ Failed: ' + result.data
             }
         } catch (error) {
             console.error('Error', error)
-            responseEl.innerHTML = '❌ Error: ' + error
+            responseEl.textContent = '❌ Error: ' + error
         } finally {
             submit.disabled = false
         }

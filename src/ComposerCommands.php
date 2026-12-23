@@ -6,16 +6,16 @@ namespace TheFrosty\WpComposer;
 
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
-use Symfony\Component\Console\Output\ConsoleOutput;
 use Symfony\Component\Console\Output\OutputInterface;
 use TheFrosty\WpComposer\Contracts\Commands;
-use function array_filter;
-use function array_map;
-use function array_merge;
+use function array_fill_keys;
+use function array_intersect;
 use function explode;
-use function in_array;
+use function preg_split;
 use function sanitize_text_field;
 use function sprintf;
+use function str_replace;
+use const PREG_SPLIT_NO_EMPTY;
 
 /**
  * Trait ComposerCommands
@@ -26,66 +26,27 @@ trait ComposerCommands
 
     public function install(string $flags): OutputInterface
     {
-        $output = new BufferedOutput();
-        $this->getComposer()->run(
-            new ArrayInput(array_merge(['command' => __FUNCTION__], $this->getFlags($flags))),
-            $output
-        );
-        return $output;
+        return $this->runCommand(__FUNCTION__, $flags, [Commands::ARG_NO_DEV]);
     }
 
     public function update(string $flags): OutputInterface
     {
-        $output = new BufferedOutput();
-        $this->getComposer()->run(
-            new ArrayInput(array_merge(['command' => __FUNCTION__], $this->getFlags($flags))),
-            $output
-        );
-        return $output;
+        return $this->runCommand(__FUNCTION__, $flags, [Commands::ARG_NO_DEV]);
     }
 
     public function require(string $args, string $flags): OutputInterface
     {
-        if (empty($args)) {
-            (new ConsoleOutput())->writeln('Error: Missing required argument');
-        }
-        $output = new BufferedOutput();
-        $this->getComposer()->run(
-            new ArrayInput(array_merge(['command' => __FUNCTION__], $this->getFlags($flags))),
-            $output
-        );
-        return $output;
+        return $this->runPackageCommand(__FUNCTION__, 'packages', $args, $flags);
     }
 
     public function remove(string $args, string $flags): OutputInterface
     {
-        if (empty($args)) {
-            (new ConsoleOutput())->writeln('Error: Missing required argument');
-        }
-        $output = new BufferedOutput();
-        $this->getComposer()->run(
-            new ArrayInput(array_merge(['command' => __FUNCTION__], $this->getFlags($flags))),
-            $output
-        );
-        return $output;
+        return $this->runPackageCommand(__FUNCTION__, 'packages', $args, $flags);
     }
 
     public function search(string $args, string $flags): OutputInterface
     {
-        if (empty($args)) {
-            (new ConsoleOutput())->writeln('Error: Missing required argument');
-        }
-        $output = new BufferedOutput();
-        $this->getComposer()->run(
-            new ArrayInput(
-                array_merge(
-                    ['command' => __FUNCTION__],
-                    $this->getFlags($flags, [Commands::ARG_ONLY_NAME, Commands::ARG_ONLY_VENDOR])
-                ),
-            ),
-            $output
-        );
-        return $output;
+        return $this->runPackageCommand(__FUNCTION__, 'tokens', $args, $flags);
     }
 
     public function diagnose(): OutputInterface
@@ -114,13 +75,71 @@ trait ComposerCommands
         return $this->composer;
     }
 
-    protected function getFlags(string $flags, ?array $allowed = null): array
+    /**
+     * Turn the comma separated flags of the form into Composer options.
+     * @param string $flags
+     * @param string[] $allowed Any other flag is ignored.
+     * @return array<string, bool>
+     */
+    protected function getFlags(string $flags, array $allowed): array
     {
-        $_flags = array_map(static fn($str): string => sanitize_text_field($str), explode(',', $flags));
-        if ($allowed !== null) {
-            $_flags = array_filter($_flags, static fn($flag): bool => in_array($flag, $allowed, true));
+        return array_fill_keys(array_intersect(explode(',', $flags), $allowed), true);
+    }
+
+    /**
+     * Run a Composer command and return its output.
+     * @param string $command
+     * @param string $flags
+     * @param string[] $allowed The flags this command supports, on top of the ones they all share.
+     * @param array<string, string[]> $arguments
+     * @return OutputInterface
+     */
+    private function runCommand(
+        string $command,
+        string $flags,
+        array $allowed = [],
+        array $arguments = []
+    ): OutputInterface {
+        $output = new BufferedOutput();
+        // Nobody can answer a question here, so never ask one.
+        $options = [Commands::ARG_NO_ANSI => true, Commands::ARG_NO_INTERACTION => true];
+        if ($command !== 'search') {
+            $allowed[] = Commands::ARG_OPTIMIZE_AUTOLOADER;
         }
 
-        return array_fill_keys($_flags, true);
+        $this->getComposer()->run(
+            new ArrayInput(['command' => $command, ...$arguments, ...$options, ...$this->getFlags($flags, $allowed)]),
+            $output
+        );
+
+        return $output;
+    }
+
+    /**
+     * Run a Composer command that needs at least one package or search term.
+     * @param string $command
+     * @param string $argument The name of the command's argument.
+     * @param string $args Space separated values.
+     * @param string $flags
+     * @return OutputInterface
+     */
+    private function runPackageCommand(string $command, string $argument, string $args, string $flags): OutputInterface
+    {
+        $values = preg_split('/\s+/', sanitize_text_field($args), -1, PREG_SPLIT_NO_EMPTY);
+        if (!$values) {
+            $output = new BufferedOutput();
+            $output->writeln('Error: Missing required argument');
+
+            return $output;
+        }
+
+        $allowed = [Commands::ARG_ONLY_NAME, Commands::ARG_ONLY_VENDOR];
+        if ($command !== 'search') {
+            // These two name the option differently.
+            $allowed = [Commands::ARG_UPDATE_NO_DEV];
+            $flags = str_replace(Commands::ARG_NO_DEV, Commands::ARG_UPDATE_NO_DEV, $flags);
+        }
+
+        return $this->runCommand($command, $flags, $allowed, [$argument => $values]);
     }
 }

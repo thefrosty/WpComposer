@@ -5,16 +5,18 @@ declare(strict_types=1);
 namespace TheFrosty\WpComposer\Composer;
 
 use Composer\Console\Application;
-use ReflectionMethod;
 use TheFrosty\WpComposer\WpCommands;
 use TheFrosty\WpComposer\WpComposer;
 use TheFrosty\WpUtilities\Plugin\HooksTrait;
 use TheFrosty\WpUtilities\Plugin\HttpFoundationRequestInterface;
 use TheFrosty\WpUtilities\Plugin\HttpFoundationRequestTrait;
 use TheFrosty\WpUtilities\Plugin\WpHooksInterface;
+use WP_Http;
 use function check_ajax_referer;
+use function esc_html;
 use function is_super_admin;
 use function sprintf;
+use function wp_is_file_mod_allowed;
 use function wp_kses_post;
 use function wp_send_json_error;
 use function wp_send_json_success;
@@ -40,35 +42,31 @@ class Process implements HttpFoundationRequestInterface, WpHooksInterface
     {
         check_ajax_referer(self::ACTION, 'nonce');
 
+        if (!is_super_admin() || !wp_is_file_mod_allowed(self::ACTION)) {
+            wp_send_json_error('You are not allowed to run Composer.', WP_Http::FORBIDDEN);
+        }
+
         $plugin = new WpCommands(new WpComposer(new Application()));
         $request = $this->getRequest()->request;
+        $command = $request->getString('command');
+        $args = $request->getString('args');
+        $flags = $request->getString('flags');
 
-        if (!$request->has('user_id') || !is_super_admin($request->get('user_id', false))) {
-            wp_send_json_error('Invalid user');
-        }
-
-        $args = wp_parse_args(
-            $request->all(),
-            [
-                'args' => '',
-                'command' => '',
-                'flags' => '',
-            ]
-        );
-        $command = $args['command'];
-
-        if (!method_exists($plugin, $command)) {
-            wp_send_json_error(sprintf('Unknown command: %s', esc_attr($command)));
-        }
-
-        $reflection = new ReflectionMethod($plugin, $command);
-        $params = $reflection->getNumberOfParameters();
-        /** @var \Symfony\Component\Console\Output\BufferedOutput $response */
-        $response = match ($params) {
-            0 => $plugin->$command(),
-            1 => $plugin->$command($args['flags']),
-            2 => $plugin->$command($args['args'], $args['flags']),
+        /** @var \Symfony\Component\Console\Output\BufferedOutput|null $response */
+        $response = match ($command) {
+            'install' => $plugin->install($flags),
+            'update' => $plugin->update($flags),
+            'require' => $plugin->require($args, $flags),
+            'remove' => $plugin->remove($args, $flags),
+            'search' => $plugin->search($args, $flags),
+            'diagnose' => $plugin->diagnose(),
+            'version' => $plugin->version(),
+            default => null,
         };
+
+        if ($response === null) {
+            wp_send_json_error(sprintf('Unknown command: %s', esc_html($command)));
+        }
 
         $data = method_exists($response, 'fetch') ? wp_kses_post($response->fetch()) : null;
         wp_send_json_success($data);
