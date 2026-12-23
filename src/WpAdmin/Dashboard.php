@@ -14,7 +14,6 @@ use function is_super_admin;
 use function sanitize_key;
 use function sprintf;
 use function wp_add_dashboard_widget;
-use function wp_get_current_user; // phpcs:ignore
 use function wp_nonce_field; // phpcs:ignore
 use function wp_slash; // phpcs:ignore
 
@@ -140,7 +139,6 @@ document.addEventListener('DOMContentLoaded', function () {
         data.append('command', command.value)
         data.append('flags', Array.from(document.querySelectorAll('input[name="flags"]:checked')).map(cb => cb.value))
         data.append('nonce', document.getElementById('{$cb(wp_slash(Process::NONCE))}').value)
-        data.append('user_id', '{$cb(wp_get_current_user()->ID)}')
         
         try {
             const response = await fetch(ajaxurl, { method: 'POST', body: data })
